@@ -24,16 +24,25 @@ fun loadSongs(ctx: Context): List<Song> {
         MediaStore.Audio.Media._ID,
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
-        MediaStore.Audio.Media.ALBUM_ID
+        MediaStore.Audio.Media.ALBUM_ID,
+        MediaStore.Audio.Media.DISPLAY_NAME
     )
     ctx.contentResolver.query(
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
         "${MediaStore.Audio.Media.DURATION} >= 10000", null,
-        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+        "${MediaStore.Audio.Media.DISPLAY_NAME} COLLATE NOCASE ASC"
     )?.use { c ->
         while (c.moveToNext()) {
-            val artist = c.getString(2)?.takeIf { it != "<unknown>" } ?: "Artista desconocido"
-            out.add(Song(c.getLong(0), c.getString(1) ?: "Sin título", artist, c.getLong(3)))
+            val fileName = (c.getString(4) ?: "").substringBeforeLast('.').trim()
+            val rawTitle = c.getString(1)?.trim()
+            val title = when {
+                !rawTitle.isNullOrBlank() && rawTitle != "<unknown>" -> rawTitle
+                fileName.isNotBlank() -> fileName
+                else -> "Sin título"
+            }
+            val rawArtist = c.getString(2)?.trim()
+            val artist = if (rawArtist.isNullOrBlank() || rawArtist == "<unknown>") "Artista desconocido" else rawArtist
+            out.add(Song(c.getLong(0), title, artist, c.getLong(3)))
         }
     }
     return out
