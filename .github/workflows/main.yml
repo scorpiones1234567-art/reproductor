@@ -12,6 +12,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Copiar icono
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp ic_launcher_foreground.png app/src/main/res/drawable-nodpi/
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
