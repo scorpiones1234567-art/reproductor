@@ -96,8 +96,10 @@ fun App(c: MediaController?, songs: List<Song>) {
     }
     BackHandler(screen == 1) { screen = 0 }
     MaterialTheme(colorScheme = darkColorScheme()) {
-        if (screen == 0) Library(c, songs, meta, playing, onOpen = { screen = 1 })
-        else NowPlaying(c, meta, playing, onBack = { screen = 0 })
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0B10), contentColor = Color.White) {
+            if (screen == 0) Library(c, songs, meta, playing, onOpen = { screen = 1 })
+            else NowPlaying(c, meta, playing, onBack = { screen = 0 })
+        }
     }
 }
 
@@ -110,6 +112,7 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding()) {
         Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 8.dp))
+        AppsBar()
         OutlinedTextField(
             q, { q = it }, singleLine = true, placeholder = { Text("Buscar canción o artista") },
             leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(16.dp),
