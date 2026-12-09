@@ -143,7 +143,16 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(meta.title.toString(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                    Text(meta.artist?.toString() ?: "", maxLines = 1, col
+                    Text(meta.artist?.toString() ?: "", maxLines = 1, color = Color.Gray, fontSize = 12.sp)
+                }
+                IconButton({ if (playing) c?.pause() else c?.play() }) {
+                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
+                }
+            }
+        }
+    }
+}
+
 private fun fmt(ms: Long) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
 @Composable
