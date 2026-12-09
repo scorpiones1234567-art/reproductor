@@ -20,11 +20,16 @@ data class Song(val id: Long, val title: String, val artist: String, val albumId
 
 fun loadSongs(ctx: Context): List<Song> {
     val out = mutableListOf<Song>()
-    val M = MediaStore.Audio.Media
-    val proj = arrayOf(M._ID, M.TITLE, M.ARTIST, M.ALBUM_ID)
+    val proj = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.ALBUM_ID
+    )
     ctx.contentResolver.query(
-        M.EXTERNAL_CONTENT_URI, proj, "${M.DURATION} >= 10000", null,
-        "${M.TITLE} COLLATE NOCASE ASC"
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
+        "${MediaStore.Audio.Media.DURATION} >= 10000", null,
+        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
     )?.use { c ->
         while (c.moveToNext()) {
             val artist = c.getString(2)?.takeIf { it != "<unknown>" } ?: "Artista desconocido"
