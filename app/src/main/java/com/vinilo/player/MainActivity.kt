@@ -121,9 +121,24 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
             Spacer(Modifier.width(12.dp))
             Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
-        FilledTonalButton(onClick = onEdit, modifier = Modifier.padding(16.dp, 4.dp)) {
-            Icon(Icons.Filled.Edit, null)
-            Text("  Editar canciones")
+        Row(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = {
+                if (songs.isNotEmpty()) {
+                    c?.apply {
+                        setMediaItems(songs.map { it.item() }, songs.indices.random(), 0L)
+                        shuffleModeEnabled = true
+                        prepare(); play()
+                    }
+                    onOpen()
+                }
+            }) {
+                Icon(Icons.Filled.Shuffle, null)
+                Text("  Aleatorio")
+            }
+            FilledTonalButton(onClick = onEdit) {
+                Icon(Icons.Filled.Edit, null)
+                Text("  Editar")
+            }
         }
         OutlinedTextField(
             q, { q = it }, singleLine = true, placeholder = { Text("Buscar canción o artista") },
@@ -180,6 +195,21 @@ fun NowPlaying(c: MediaController?, meta: MediaMetadata, playing: Boolean, onBac
         if (playing) while (true) rot.animateTo(rot.value + 360f, tween(5000, easing = LinearEasing))
     }
     val armAngle by animateFloatAsState(if (playing) 20f else 0f, tween(700), label = "arm")
+
+    var shuffle by remember { mutableStateOf(c?.shuffleModeEnabled ?: false) }
+    var repeat by remember { mutableStateOf(c?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    DisposableEffect(c) {
+        if (c == null) return@DisposableEffect onDispose { }
+        shuffle = c.shuffleModeEnabled
+        repeat = c.repeatMode
+        val l = object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(enabled: Boolean) { shuffle = enabled }
+            override fun onRepeatModeChanged(repeatMode: Int) { repeat = repeatMode }
+        }
+        c.addListener(l)
+        onDispose { c.removeListener(l) }
+    }
+    val on = Color(0xFFB39DFF)
 
     var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(1L) }
@@ -244,13 +274,31 @@ fun NowPlaying(c: MediaController?, meta: MediaMetadata, playing: Boolean, onBac
             Text(fmt(pos), fontSize = 12.sp, color = Color.Gray)
             Text(fmt(dur), fontSize = 12.sp, color = Color.Gray)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(
+            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton({ c?.shuffleModeEnabled = !shuffle }) {
+                Icon(Icons.Filled.Shuffle, null, tint = if (shuffle) on else Color.Gray)
+            }
             IconButton({ c?.seekToPreviousMediaItem() }) { Icon(Icons.Filled.SkipPrevious, null, Modifier.size(40.dp)) }
             FilledIconButton(
                 { if (playing) c?.pause() else c?.play() }, Modifier.size(72.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)
             ) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, Modifier.size(40.dp)) }
             IconButton({ c?.seekToNextMediaItem() }) { Icon(Icons.Filled.SkipNext, null, Modifier.size(40.dp)) }
+            IconButton({
+                c?.repeatMode = when (repeat) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+            }) {
+                Icon(
+                    if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                    null, tint = if (repeat == Player.REPEAT_MODE_OFF) Color.Gray else on
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
     }
