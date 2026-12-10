@@ -18,6 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,7 +116,11 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
         else songs.withIndex().filter { it.value.title.contains(q, true) || it.value.artist.contains(q, true) }
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding()) {
-        Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 8.dp))
+        Row(Modifier.padding(20.dp, 16.dp, 20.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.logo_vinilo), null, Modifier.size(46.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
         FilledTonalButton(onClick = onEdit, modifier = Modifier.padding(16.dp, 4.dp)) {
             Icon(Icons.Filled.Edit, null)
             Text("  Editar canciones")
