@@ -75,12 +75,12 @@ class MainActivity : ComponentActivity() {
         perm.launch(need.toTypedArray())
         val f = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         f.addListener({ controller = f.get() }, ContextCompat.getMainExecutor(this))
-        setContent { App(controller, songs) }
+        setContent { App(controller, songs) { songs = loadSongs(this@MainActivity) } }
     }
 }
 
 @Composable
-fun App(c: MediaController?, songs: List<Song>) {
+fun App(c: MediaController?, songs: List<Song>, onSaved: () -> Unit) {
     var screen by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var meta by remember { mutableStateOf(MediaMetadata.EMPTY) }
@@ -94,17 +94,20 @@ fun App(c: MediaController?, songs: List<Song>) {
         c.addListener(l)
         onDispose { c.removeListener(l) }
     }
-    BackHandler(screen == 1) { screen = 0 }
+    BackHandler(screen != 0) { screen = 0 }
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0B10), contentColor = Color.White) {
-            if (screen == 0) Library(c, songs, meta, playing, onOpen = { screen = 1 })
-            else NowPlaying(c, meta, playing, onBack = { screen = 0 })
+            when (screen) {
+                0 -> Library(c, songs, meta, playing, onOpen = { screen = 1 }, onEdit = { screen = 2 })
+                1 -> NowPlaying(c, meta, playing, onBack = { screen = 0 })
+                else -> EditorScreen(songs, onSaved, onBack = { screen = 0 })
+            }
         }
     }
 }
 
 @Composable
-fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing: Boolean, onOpen: () -> Unit) {
+fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing: Boolean, onOpen: () -> Unit, onEdit: () -> Unit) {
     var q by remember { mutableStateOf("") }
     val shown = remember(q, songs) {
         if (q.isBlank()) songs.withIndex().toList()
@@ -112,7 +115,10 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding()) {
         Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 8.dp))
-        AppsBar()
+        FilledTonalButton(onClick = onEdit, modifier = Modifier.padding(16.dp, 4.dp)) {
+            Icon(Icons.Filled.Edit, null)
+            Text("  Editar canciones")
+        }
         OutlinedTextField(
             q, { q = it }, singleLine = true, placeholder = { Text("Buscar canción o artista") },
             leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(16.dp),
@@ -134,7 +140,7 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        Text(s.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
+                        Text(listOf(s.artist, s.genre, s.date).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
                     }
                 }
             }
@@ -224,6 +230,8 @@ fun NowPlaying(c: MediaController?, meta: MediaMetadata, playing: Boolean, onBac
         Spacer(Modifier.weight(1f))
         Text(meta.title?.toString() ?: "—", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(meta.artist?.toString() ?: "", color = Color.LightGray, maxLines = 1)
+        val extra = listOfNotNull(meta.genre?.toString(), meta.description?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
+        if (extra.isNotBlank()) Text(extra, color = Color.Gray, fontSize = 13.sp, maxLines = 1)
         Spacer(Modifier.height(16.dp))
         Slider(value = (pos.toFloat() / dur).coerceIn(0f, 1f), onValueChange = { c?.seekTo((it * dur).toLong()) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
