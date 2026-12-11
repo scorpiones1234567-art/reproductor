@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -83,6 +85,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(c: MediaController?, songs: List<Song>, onSaved: () -> Unit) {
+    val ctx = LocalContext.current
+    val look = remember { Look(ctx) }
     var screen by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var meta by remember { mutableStateOf(MediaMetadata.EMPTY) }
@@ -100,28 +104,30 @@ fun App(c: MediaController?, songs: List<Song>, onSaved: () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0B10), contentColor = Color.White) {
             when (screen) {
-                0 -> Library(c, songs, meta, playing, onOpen = { screen = 1 }, onEdit = { screen = 2 })
-                1 -> NowPlaying(c, meta, playing, onBack = { screen = 0 })
-                else -> EditorScreen(songs, onSaved, onBack = { screen = 0 })
+                0 -> Library(c, songs, meta, playing, look, onOpen = { screen = 1 }, onEdit = { screen = 2 }, onLook = { screen = 3 })
+                1 -> NowPlaying(c, meta, playing, look, onBack = { screen = 0 })
+                2 -> EditorScreen(songs, onSaved, onBack = { screen = 0 })
+                else -> LookScreen(look, onBack = { screen = 0 })
             }
         }
     }
 }
 
 @Composable
-fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing: Boolean, onOpen: () -> Unit, onEdit: () -> Unit) {
+fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing: Boolean, look: Look, onOpen: () -> Unit, onEdit: () -> Unit, onLook: () -> Unit) {
     var q by remember { mutableStateOf("") }
     val shown = remember(q, songs) {
         if (q.isBlank()) songs.withIndex().toList()
         else songs.withIndex().filter { it.value.title.contains(q, true) || it.value.artist.contains(q, true) }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).statusBarsPadding()) {
+    WallpaperBox(look, Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(20.dp, 16.dp, 20.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.logo_vinilo), null, Modifier.size(46.dp))
             Spacer(Modifier.width(12.dp))
             Text("Mi música", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
-        Row(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTonalButton(onClick = {
                 if (songs.isNotEmpty()) {
                     c?.apply {
@@ -138,6 +144,10 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
             FilledTonalButton(onClick = onEdit) {
                 Icon(Icons.Filled.Edit, null)
                 Text("  Editar")
+            }
+            FilledTonalButton(onClick = onLook) {
+                Icon(Icons.Filled.Palette, null)
+                Text("  Fondos")
             }
         }
         OutlinedTextField(
@@ -181,125 +191,5 @@ fun Library(c: MediaController?, songs: List<Song>, meta: MediaMetadata, playing
             }
         }
     }
-}
-
-private fun fmt(ms: Long) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
-
-@Composable
-fun NowPlaying(c: MediaController?, meta: MediaMetadata, playing: Boolean, onBack: () -> Unit) {
-    val defaultAccent = Color(0xFF3B2F63)
-    var accent by remember { mutableStateOf(defaultAccent) }
-    val bg by animateColorAsState(accent, tween(800), label = "bg")
-    val rot = remember { Animatable(0f) }
-    LaunchedEffect(playing) {
-        if (playing) while (true) rot.animateTo(rot.value + 360f, tween(5000, easing = LinearEasing))
-    }
-    val armAngle by animateFloatAsState(if (playing) 20f else 0f, tween(700), label = "arm")
-
-    var shuffle by remember { mutableStateOf(c?.shuffleModeEnabled ?: false) }
-    var repeat by remember { mutableStateOf(c?.repeatMode ?: Player.REPEAT_MODE_OFF) }
-    DisposableEffect(c) {
-        if (c == null) return@DisposableEffect onDispose { }
-        shuffle = c.shuffleModeEnabled
-        repeat = c.repeatMode
-        val l = object : Player.Listener {
-            override fun onShuffleModeEnabledChanged(enabled: Boolean) { shuffle = enabled }
-            override fun onRepeatModeChanged(repeatMode: Int) { repeat = repeatMode }
-        }
-        c.addListener(l)
-        onDispose { c.removeListener(l) }
-    }
-    val on = Color(0xFFB39DFF)
-
-    var pos by remember { mutableStateOf(0L) }
-    var dur by remember { mutableStateOf(1L) }
-    LaunchedEffect(c) {
-        while (true) {
-            pos = c?.currentPosition ?: 0L
-            dur = (c?.duration ?: 1L).coerceAtLeast(1L)
-            delay(400)
-        }
-    }
-
-    Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bg, Color(0xFF0B0B10))))
-            .statusBarsPadding().navigationBarsPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(Modifier.fillMaxWidth()) {
-            IconButton(onBack) { Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(32.dp)) }
-        }
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.size(320.dp)) {
-            Box(Modifier.align(Alignment.Center).size(280.dp).rotate(rot.value % 360f), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color(0xFF101010))
-                    val r = size.minDimension / 2
-                    for (i in 1..10) drawCircle(Color.White.copy(alpha = 0.06f), r - i * r * 0.05f, style = Stroke(1.5f))
-                }
-                Box(Modifier.size(150.dp).clip(CircleShape).background(bg)) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current).data(meta.artworkUri).allowHardware(false).build(),
-                        contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                        onSuccess = { s ->
-                            val bmp = (s.result.drawable as? BitmapDrawable)?.bitmap
-                            if (bmp != null) Palette.from(bmp).generate { p ->
-                                p?.let { accent = Color(it.getDarkMutedColor(0xFF3B2F63.toInt())) }
-                            }
-                        },
-                        onError = { accent = defaultAccent }
-                    )
-                }
-                Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF0B0B10)))
-            }
-            Canvas(Modifier.size(150.dp, 220.dp).align(Alignment.TopEnd)) {
-                val pivot = Offset(size.width - 20.dp.toPx(), 24.dp.toPx())
-                rotate(armAngle, pivot) {
-                    val end = pivot + Offset(0f, 170.dp.toPx())
-                    drawLine(Color(0xFFD0D0D8), pivot, end, 6.dp.toPx(), StrokeCap.Round)
-                    drawLine(Color(0xFFEFEFF5), end, end + Offset(-6.dp.toPx(), 22.dp.toPx()), 12.dp.toPx(), StrokeCap.Round)
-                    drawCircle(Color(0xFF8A8A96), 16.dp.toPx(), pivot)
-                    drawCircle(Color(0xFF2A2A33), 7.dp.toPx(), pivot)
-                }
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Text(meta.title?.toString() ?: "—", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(meta.artist?.toString() ?: "", color = Color.LightGray, maxLines = 1)
-        val extra = listOfNotNull(meta.genre?.toString(), meta.description?.toString()).filter { it.isNotBlank() }.joinToString(" · ")
-        if (extra.isNotBlank()) Text(extra, color = Color.Gray, fontSize = 13.sp, maxLines = 1)
-        Spacer(Modifier.height(16.dp))
-        Slider(value = (pos.toFloat() / dur).coerceIn(0f, 1f), onValueChange = { c?.seekTo((it * dur).toLong()) })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(fmt(pos), fontSize = 12.sp, color = Color.Gray)
-            Text(fmt(dur), fontSize = 12.sp, color = Color.Gray)
-        }
-        Row(
-            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            IconButton({ c?.shuffleModeEnabled = !shuffle }) {
-                Icon(Icons.Filled.Shuffle, null, tint = if (shuffle) on else Color.Gray)
-            }
-            IconButton({ c?.seekToPreviousMediaItem() }) { Icon(Icons.Filled.SkipPrevious, null, Modifier.size(40.dp)) }
-            FilledIconButton(
-                { if (playing) c?.pause() else c?.play() }, Modifier.size(72.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)
-            ) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, Modifier.size(40.dp)) }
-            IconButton({ c?.seekToNextMediaItem() }) { Icon(Icons.Filled.SkipNext, null, Modifier.size(40.dp)) }
-            IconButton({
-                c?.repeatMode = when (repeat) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-            }) {
-                Icon(
-                    if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                    null, tint = if (repeat == Player.REPEAT_MODE_OFF) Color.Gray else on
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
