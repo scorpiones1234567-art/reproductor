@@ -152,7 +152,7 @@ fun NowPlaying(c: MediaController?, meta: MediaMetadata, playing: Boolean, look:
                     Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FX_NAMES.forEachIndexed { i, n -> Chip(n, look.mode == i) { look.setMode(i) } }
+                    FX_NAMES.forEachIndexed { i, n -> Chip(n, look.mode == i) { look.selectMode(i) } }
                 }
             }
             Spacer(Modifier.weight(1f))
