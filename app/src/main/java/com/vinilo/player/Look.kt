@@ -53,14 +53,14 @@ class Look(ctx: Context) {
     var inPlayer by mutableStateOf(sp.getBoolean("wp_player", true))
         private set
 
-    fun setPreset(i: Int) {
+    fun selectPreset(i: Int) {
         preset = i; image = ""
         sp.edit().putInt("wp_preset", i).putString("wp_image", "").apply()
     }
-    fun setImage(path: String) { image = path; sp.edit().putString("wp_image", path).apply() }
-    fun setDim(v: Float) { dim = v; sp.edit().putFloat("wp_dim", v).apply() }
-    fun setMode(i: Int) { mode = i; sp.edit().putInt("fx_mode", i).apply() }
-    fun setInPlayer(b: Boolean) { inPlayer = b; sp.edit().putBoolean("wp_player", b).apply() }
+    fun selectImage(path: String) { image = path; sp.edit().putString("wp_image", path).apply() }
+    fun updateDim(v: Float) { dim = v; sp.edit().putFloat("wp_dim", v).apply() }
+    fun selectMode(i: Int) { mode = i; sp.edit().putInt("fx_mode", i).apply() }
+    fun updateInPlayer(b: Boolean) { inPlayer = b; sp.edit().putBoolean("wp_player", b).apply() }
 }
 
 /** Fondo de pantalla: imagen elegida (oscurecida) o un degradado de color. */
@@ -82,7 +82,7 @@ fun LookScreen(look: Look, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var full by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) saveCover(ctx, -1L, uri)?.let { look.setImage(it) }
+        if (uri != null) saveCover(ctx, -1L, uri)?.let { look.selectImage(it) }
     }
     BackHandler(full) { full = false }
 
@@ -124,14 +124,14 @@ fun LookScreen(look: Look, onBack: () -> Unit) {
                 }
                 if (look.image.isNotBlank()) {
                     Text("Oscuridad del fondo", color = Color.Gray, fontSize = 13.sp)
-                    Slider(look.dim, { look.setDim(it) }, valueRange = 0f..0.85f)
-                    TextButton({ look.setPreset(look.preset) }) { Text("Quitar la imagen") }
+                    Slider(look.dim, { look.updateDim(it) }, valueRange = 0f..0.85f)
+                    TextButton({ look.selectPreset(look.preset) }) { Text("Quitar la imagen") }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clickable { look.setInPlayer(!look.inPlayer) },
+                    Modifier.fillMaxWidth().clickable { look.updateInPlayer(!look.inPlayer) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Switch(look.inPlayer, { look.setInPlayer(it) })
+                    Switch(look.inPlayer, { look.updateInPlayer(it) })
                     Text("  Usar la imagen también en el reproductor")
                 }
                 Text("Colores", color = Color.Gray, fontSize = 13.sp)
@@ -145,7 +145,7 @@ fun LookScreen(look: Look, onBack: () -> Unit) {
                                     Modifier.size(72.dp).clip(RoundedCornerShape(16.dp))
                                         .background(Brush.verticalGradient(p.second))
                                         .then(if (sel) Modifier.border(3.dp, Color.White, RoundedCornerShape(16.dp)) else Modifier)
-                                        .clickable { look.setPreset(idx) }
+                                        .clickable { look.selectPreset(idx) }
                                 )
                                 Text(p.first, fontSize = 12.sp, color = Color.Gray)
                             }
